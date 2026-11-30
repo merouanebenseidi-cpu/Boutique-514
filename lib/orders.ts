@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { db } from "./db";
 import { ensureSchema } from "./migrate";
-import { withEffectivePrice } from "./pricing";
+import { shippingToCad, withEffectivePrice, type Vitrine } from "./pricing";
 import type { PaymentMethod } from "./payments";
 
 /** Normalise un numéro algérien vers le format 0XXXXXXXXX. Renvoie null s'il est invalide. */
@@ -53,16 +53,29 @@ type LockedProduct = {
   name_ar: string;
   price: number;
   compare_at_price: number | null;
+  price_cad: number | null;
+  compare_at_cad: number | null;
   promo_ends_at: Date | null;
   stock: number;
   active: boolean;
 };
 
+export type OrderContext = { vitrine: Vitrine; daPerCad: number };
+
 /**
  * Crée la commande dans une transaction : relit les prix et le stock en base
  * (jamais ceux envoyés par le navigateur), calcule la livraison, décrémente le stock.
  */
-export async function createOrder(input: OrderInput, allowedPayments: PaymentMethod[]) {
+export async function createOrder(
+  input: OrderInput,
+  allowedPayments: PaymentMethod[],
+  ctx: OrderContext = { vitrine: "dz", daPerCad: 0 },
+) {
+  const diaspora = ctx.vitrine === "diaspora";
+  // Vitrine diaspora : toujours un cadeau payé par carte depuis l'étranger.
+  // Vitrine Algérie : jamais de paiement en dollars.
+  if (diaspora) input = { ...input, is_gift: true, payment_method: "card_intl" };
+  else if (input.payment_method === "card_intl" || input.is_gift) throw new OrderFailure({ code: "payment" });
   const phone = normalizePhone(input.phone);
   if (!phone) throw new OrderFailure({ code: "phone" });
   if (input.delivery_type === "home" && input.address.length < 5) throw new OrderFailure({ code: "address" });
@@ -86,25 +99,29 @@ export async function createOrder(input: OrderInput, allowedPayments: PaymentMet
 
     // Verrouille les lignes produits pour éviter de vendre deux fois le dernier article.
     const products = await tx<LockedProduct[]>`
-      select id, name_fr, name_ar, price, compare_at_price, promo_ends_at, stock, active from products
+      select id, name_fr, name_ar, price, compare_at_price, price_cad, compare_at_cad, promo_ends_at, stock, active from products
       where id in ${tx(ids)} order by id for update`;
     // Prix effectif : une promo terminée repasse au prix normal.
     const byId = new Map(products.map((p) => [p.id, withEffectivePrice(p)]));
 
     let subtotal = 0;
+    let subtotalCad = 0;
     const lines: { product: LockedProduct; qty: number }[] = [];
     for (const id of ids) {
       const p = byId.get(id);
       const qty = qtyById.get(id)!;
       if (!p || !p.active) throw new OrderFailure({ code: "unavailable" });
+      if (diaspora && (p.price_cad == null || p.price_cad <= 0)) throw new OrderFailure({ code: "unavailable" });
       if (p.stock < qty) {
         throw new OrderFailure({ code: "stock", product: input.lang === "ar" && p.name_ar ? p.name_ar : p.name_fr });
       }
       subtotal += p.price * qty;
+      if (diaspora) subtotalCad += p.price_cad! * qty;
       lines.push({ product: p, qty });
     }
 
     const shipping = input.delivery_type === "home" ? rate.price_home : rate.price_desk;
+    const shippingCad = diaspora ? shippingToCad(shipping, ctx.daPerCad) : null;
     const [{ n }] = await tx<{ n: string }[]>`select nextval('order_number_seq')::text as n`;
     const number = `B514-${n}`;
 
@@ -128,6 +145,10 @@ export async function createOrder(input: OrderInput, allowedPayments: PaymentMet
         gift_message: input.is_gift ? input.gift_message ?? null : null,
         note: input.note,
         lang: input.lang,
+        currency: diaspora ? "CAD" : "DZD",
+        subtotal_cad: diaspora ? subtotalCad : null,
+        shipping_cad: shippingCad,
+        total_cad: diaspora ? subtotalCad + shippingCad! : null,
       })}
       returning id`;
 
@@ -138,12 +159,29 @@ export async function createOrder(input: OrderInput, allowedPayments: PaymentMet
           product_id: product.id,
           name: product.name_fr,
           unit_price: product.price,
+          unit_price_cad: diaspora ? product.price_cad : null,
           quantity: qty,
         })}`;
       await tx`update products set stock = stock - ${qty}, updated_at = now() where id = ${product.id}`;
     }
 
-    return { id: order.id, number, total: subtotal + shipping };
+    return {
+      id: order.id,
+      number,
+      total: subtotal + shipping,
+      // Vitrine diaspora : montants en cents de $ CA, pour la page de paiement Stripe.
+      cad: diaspora
+        ? {
+            total: subtotalCad + shippingCad!,
+            shipping: shippingCad!,
+            lines: lines.map(({ product, qty }) => ({
+              name: input.lang === "ar" && product.name_ar ? product.name_ar : product.name_fr,
+              unitAmount: product.price_cad!,
+              quantity: qty,
+            })),
+          }
+        : null,
+    };
   });
 }
 
@@ -183,12 +221,14 @@ export async function setPaymentRef(orderId: number, ref: string) {
 export async function applyPaymentResult(ref: string, result: "paid" | "failed", amount?: number) {
   await ensureSchema();
   const sql = db();
-  const [o] = await sql<{ id: number; total: number; payment_status: string }[]>`
-    select id, total, payment_status from orders where payment_ref = ${ref}`;
+  const [o] = await sql<{ id: number; total: number; total_cad: number | null; currency: string; payment_status: string }[]>`
+    select id, total, total_cad, currency, payment_status from orders where payment_ref = ${ref}`;
   if (!o) return "inconnue";
   if (o.payment_status === "paid") return "déjà payée";
   if (result === "paid") {
-    if (amount !== undefined && amount < o.total) return "montant incorrect";
+    // Montant attendu : en DA (Chargily) ou en cents de $ CA (Stripe).
+    const expected = o.currency === "CAD" ? (o.total_cad ?? 0) : o.total;
+    if (amount !== undefined && amount < expected) return "montant incorrect";
     await sql`update orders set payment_status = 'paid' where id = ${o.id}`;
     return "payée";
   }

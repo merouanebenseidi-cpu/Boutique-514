@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { cleanEnv } from "@/lib/env";
 import { cancelStaleOnlineOrders } from "@/lib/orders";
+import { reconcileStripeOrders } from "@/lib/stripeSync";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +18,10 @@ export async function GET(req: Request) {
   try {
     await db()`select 1`;
     // Paiements en ligne commencés mais jamais terminés : annulés après 24 h (stock remis).
+    // Stripe d'abord : un paiement réussi dont la confirmation s'est perdue est rattrapé, pas annulé.
+    const stripeChecked = await reconcileStripeOrders(24);
     const cancelled = await cancelStaleOnlineOrders(24);
-    return Response.json({ ok: true, cancelled, at: new Date().toISOString() });
+    return Response.json({ ok: true, stripeChecked, cancelled, at: new Date().toISOString() });
   } catch (e) {
     return Response.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { discountPercent } from "@/lib/catalog";
 import { db } from "@/lib/db";
-import { categoryName, formatDA } from "@/lib/i18n";
+import { categoryName, formatDA, formatMoney } from "@/lib/i18n";
 import type { Product } from "@/lib/types";
 import { toggleProduct } from "../actions";
 
@@ -66,6 +66,7 @@ export default async function ProductsAdmin() {
                     <td className="p-3">{categoryName(p.category, "fr")}</td>
                     <td className="whitespace-nowrap p-3">
                       <span className="font-semibold">{formatDA(p.price, "fr")}</span>
+                      {p.price_cad != null && <span className="block text-xs text-gray-500">{formatMoney(p.price_cad, "CAD", "fr")}</span>}
                       {off > 0 && <span className="ms-2 rounded bg-red-100 px-1.5 text-xs font-bold text-promo">-{off}%</span>}
                     </td>
                     <td className={`p-3 ${p.stock === 0 ? "font-semibold text-promo" : ""}`}>{p.stock}</td>

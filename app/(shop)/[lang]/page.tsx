@@ -5,26 +5,35 @@ import { HeroCarousel, type HeroSlide } from "@/components/HeroCarousel";
 import { ProductGrid, productName, SectionTitle } from "@/components/ProductCard";
 import { Reveal } from "@/components/Reveal";
 import { TrustStrip } from "@/components/TrustStrip";
-import { discountPercent, listProducts } from "@/lib/catalog";
+import { listProducts } from "@/lib/catalog";
+import { displayPrice } from "@/lib/pricing";
+import { chosenVitrine, diasporaEnabled } from "@/lib/vitrine";
+import { redirect } from "next/navigation";
 import { CATEGORIES, DICTS, isLang } from "@/lib/i18n";
 
 export default async function Home({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params;
   if (!isLang(lang)) notFound();
   const t = DICTS[lang];
-  const products = await listProducts();
-  const promos = products.filter((p) => discountPercent(p) > 0 && p.stock > 0);
+  const chosen = await chosenVitrine();
+  // Première visite : écran de choix de vitrine (si la vitrine diaspora est active).
+  if (!chosen && diasporaEnabled()) redirect(`/${lang}/vitrine`);
+  const vitrine = chosen ?? "dz";
+  const products = await listProducts({ vitrine });
+  const off = (p: (typeof products)[number]) => displayPrice(p, vitrine).off;
+  const promos = products.filter((p) => off(p) > 0 && p.stock > 0);
 
   // Bannière : produits en promo, ceux mis en avant d'abord, puis les plus fortes remises.
   const slides: HeroSlide[] = [...promos]
-    .sort((a, b) => Number(b.featured) - Number(a.featured) || discountPercent(b) - discountPercent(a))
+    .sort((a, b) => Number(b.featured) - Number(a.featured) || off(b) - off(a))
     .slice(0, 5)
     .map((p) => ({
       id: p.id,
       name: productName(p, lang),
-      price: p.price,
-      compare: p.compare_at_price,
-      off: discountPercent(p),
+      price: displayPrice(p, vitrine).amount,
+      compare: displayPrice(p, vitrine).compare,
+      off: off(p),
+      currency: displayPrice(p, vitrine).currency,
       image: p.image_url,
       endsAt: p.promo_ends_at ? new Date(p.promo_ends_at).toISOString() : null,
     }));
@@ -35,14 +44,20 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
         <HeroCarousel slides={slides} lang={lang} />
       </div>
 
-      <TrustStrip lang={lang} />
+      <TrustStrip lang={lang} vitrine={vitrine} />
+
+      {vitrine === "diaspora" && (
+        <p className="rounded-2xl border border-gold-300 bg-gold-100/60 px-5 py-4 text-center font-semibold text-brand-900">
+          🎁 {t.diasporaBanner}
+        </p>
+      )}
 
       {promos.length > 0 && (
         <section id="promos" className="scroll-mt-36">
           <Reveal>
             <SectionTitle>🔥 {t.promos}</SectionTitle>
           </Reveal>
-          <ProductGrid products={promos} lang={lang} />
+          <ProductGrid products={promos} lang={lang} vitrine={vitrine} />
         </section>
       )}
 
@@ -71,7 +86,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
         <Reveal>
           <SectionTitle>{t.allProducts}</SectionTitle>
         </Reveal>
-        <ProductGrid products={products} lang={lang} />
+        <ProductGrid products={products} lang={lang} vitrine={vitrine} />
       </section>
     </div>
   );

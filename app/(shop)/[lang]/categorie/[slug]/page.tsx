@@ -4,6 +4,7 @@ import { CategoryIcon } from "@/components/CategoryIcon";
 import { ProductGrid } from "@/components/ProductCard";
 import { listProducts } from "@/lib/catalog";
 import { CATEGORIES, isLang } from "@/lib/i18n";
+import { currentVitrine } from "@/lib/vitrine";
 
 type Props = { params: Promise<{ lang: string; slug: string }> };
 
@@ -17,7 +18,8 @@ export default async function CategoryPage({ params }: Props) {
   const { lang, slug } = await params;
   const c = CATEGORIES.find((c) => c.slug === slug);
   if (!isLang(lang) || !c) notFound();
-  const products = await listProducts({ category: slug });
+  const vitrine = await currentVitrine();
+  const products = await listProducts({ category: slug, vitrine });
   return (
     <div className="space-y-6">
       <div className="flex animate-fade-up items-center gap-4 rounded-[1.75rem] bg-brand-950 px-6 py-8 text-white">
@@ -29,7 +31,7 @@ export default async function CategoryPage({ params }: Props) {
           <p className="text-sm text-brand-200">{products.length} {lang === "ar" ? "منتج" : products.length > 1 ? "produits" : "produit"}</p>
         </div>
       </div>
-      <ProductGrid products={products} lang={lang} />
+      <ProductGrid products={products} lang={lang} vitrine={vitrine} />
     </div>
   );
 }

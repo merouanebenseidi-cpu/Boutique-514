@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { DICTS, formatDA, type Lang } from "@/lib/i18n";
-import { discountPercent } from "@/lib/catalog";
+import { DICTS, formatMoney, type Lang } from "@/lib/i18n";
+import { displayPrice, type Vitrine } from "@/lib/pricing";
 import type { Product } from "@/lib/types";
 import { AddToCartButton } from "./AddToCartButton";
 import { CategoryIcon } from "./CategoryIcon";
@@ -23,9 +23,9 @@ export function ProductImage({ p, className = "" }: { p: Product; className?: st
   );
 }
 
-export function ProductCard({ p, lang }: { p: Product; lang: Lang }) {
+export function ProductCard({ p, lang, vitrine = "dz" }: { p: Product; lang: Lang; vitrine?: Vitrine }) {
   const t = DICTS[lang];
-  const off = discountPercent(p);
+  const { amount, compare, off, currency } = displayPrice(p, vitrine);
   const out = p.stock <= 0;
   const endsAt = off > 0 && p.promo_ends_at ? new Date(p.promo_ends_at).toISOString() : null;
   return (
@@ -64,8 +64,8 @@ export function ProductCard({ p, lang }: { p: Product; lang: Lang }) {
           {productName(p, lang)}
         </Link>
         <div className="mt-auto flex flex-wrap items-baseline gap-x-2">
-          <span className="text-lg font-extrabold text-brand-700">{formatDA(p.price, lang)}</span>
-          {off > 0 && <span className="text-sm text-gray-400 line-through">{formatDA(p.compare_at_price!, lang)}</span>}
+          <span className="text-lg font-extrabold text-brand-700">{formatMoney(amount, currency, lang)}</span>
+          {compare && <span className="text-sm text-gray-400 line-through">{formatMoney(compare, currency, lang)}</span>}
         </div>
         <AddToCartButton id={p.id} disabled={out} label={t.addToCart} addedLabel={t.added} outLabel={t.outOfStock} />
       </div>
@@ -73,13 +73,13 @@ export function ProductCard({ p, lang }: { p: Product; lang: Lang }) {
   );
 }
 
-export function ProductGrid({ products, lang }: { products: Product[]; lang: Lang }) {
+export function ProductGrid({ products, lang, vitrine = "dz" }: { products: Product[]; lang: Lang; vitrine?: Vitrine }) {
   if (products.length === 0) return <p className="py-8 text-center text-gray-500">{DICTS[lang].noProducts}</p>;
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
       {products.map((p, i) => (
         <Reveal key={p.id} delay={(i % 4) * 80}>
-          <ProductCard p={p} lang={lang} />
+          <ProductCard p={p} lang={lang} vitrine={vitrine} />
         </Reveal>
       ))}
     </div>

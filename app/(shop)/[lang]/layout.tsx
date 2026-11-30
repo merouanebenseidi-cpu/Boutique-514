@@ -9,6 +9,7 @@ import { CartProvider } from "@/components/CartProvider";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { CartLink, HeaderShadow, LangSwitch } from "@/components/HeaderClient";
 import { CATEGORIES, DICTS, isLang, LANGS } from "@/lib/i18n";
+import { chosenVitrine, diasporaEnabled } from "@/lib/vitrine";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +61,10 @@ export default async function ShopLayout({
   if (!isLang(lang)) notFound();
   const t = DICTS[lang];
   const wa = process.env.NEXT_PUBLIC_WHATSAPP;
-  const announce = [...t.announce, ...t.announce];
+  const showSwitch = diasporaEnabled();
+  const vitrine = (await chosenVitrine()) ?? "dz";
+  const baseAnnounce = vitrine === "diaspora" ? t.announceDiaspora : t.announce;
+  const announce = [...baseAnnounce, ...baseAnnounce];
 
   return (
     <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className={`${cairo.variable} ${playfair.variable} ${cormorant.variable}`}>
@@ -90,6 +94,16 @@ export default async function ShopLayout({
             <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
               <Logo lang={lang} />
               <div className="flex items-center gap-2">
+                {showSwitch && (
+                  <Link
+                    href={`/${lang}/vitrine`}
+                    title={t.vitrineChange}
+                    className="hidden items-center gap-1.5 rounded-xl border border-gold-300 bg-gold-100/60 px-3 py-2 text-sm font-semibold text-brand-900 transition hover:bg-gold-100 md:flex"
+                  >
+                    {vitrine === "diaspora" ? "🎁" : "📍"} {vitrine === "diaspora" ? t.vitrineDiaspora : t.vitrineDz}
+                    <span className="text-xs text-gold-600">⇄</span>
+                  </Link>
+                )}
                 <LangSwitch lang={lang} />
                 <CartLink lang={lang} label={t.cart} />
               </div>
@@ -107,6 +121,15 @@ export default async function ShopLayout({
               ))}
             </nav>
           </header>
+
+          {showSwitch && (
+            <div className="mx-auto max-w-6xl px-4 pt-3 md:hidden">
+              <Link href={`/${lang}/vitrine`} className="flex items-center justify-between rounded-xl border border-gold-300 bg-gold-100/60 px-3 py-2 text-sm font-semibold text-brand-900">
+                <span>{vitrine === "diaspora" ? "🎁" : "📍"} {vitrine === "diaspora" ? t.vitrineDiaspora : t.vitrineDz}</span>
+                <span className="text-gold-600">{t.vitrineChange} ⇄</span>
+              </Link>
+            </div>
+          )}
 
           <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
 
@@ -130,7 +153,7 @@ export default async function ShopLayout({
               </div>
               <div className="space-y-3">
                 <p className="text-sm font-bold tracking-wider text-gold-300 uppercase">{t.footerHelp}</p>
-                <p className="text-sm leading-relaxed text-brand-200">{t.howToOrder}</p>
+                <p className="text-sm leading-relaxed text-brand-200">{vitrine === "diaspora" ? t.howToOrderDiaspora : t.howToOrder}</p>
                 {wa && (
                   <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className="btn-gold">
                     <MessageCircle className="size-4" aria-hidden />
@@ -140,7 +163,7 @@ export default async function ShopLayout({
               </div>
             </div>
             <div className="border-t border-white/10 py-5 text-center text-xs text-brand-300">
-              © {new Date().getFullYear()} {SHOP} · {t.footer}
+              © {new Date().getFullYear()} {SHOP} · {vitrine === "diaspora" ? t.footerDiaspora : t.footer}
             </div>
           </footer>
         </CartProvider>

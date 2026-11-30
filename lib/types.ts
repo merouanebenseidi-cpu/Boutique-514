@@ -13,6 +13,9 @@ export type Product = {
   featured: boolean;
   promo_ends_at: Date | null;
   images?: string[];
+  /** Vitrine diaspora : prix en cents de dollar canadien (null = non vendu dans cette vitrine). */
+  price_cad?: number | null;
+  compare_at_cad?: number | null;
 };
 
 export type ShippingRate = {

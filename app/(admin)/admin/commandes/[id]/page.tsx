@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { formatDA } from "@/lib/i18n";
+import { formatDA, formatMoney } from "@/lib/i18n";
 import { ORDER_STATUSES, PAYMENT_LABELS, STATUS_LABELS, type OrderStatus } from "@/lib/types";
 import { updateOrderStatus } from "../../actions";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -21,6 +21,10 @@ type Order = {
   shipping_price: number;
   subtotal: number;
   total: number;
+  currency: "DZD" | "CAD";
+  subtotal_cad: number | null;
+  shipping_cad: number | null;
+  total_cad: number | null;
   payment_method: string;
   payment_status: string;
   is_gift: boolean;
@@ -41,9 +45,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const [o] = await sql<Order[]>`
     select o.*, w.name_fr as wilaya from orders o join shipping_rates w on w.code = o.wilaya_code where o.id = ${id}`;
   if (!o) notFound();
-  const items = await sql<{ id: number; product_id: number | null; name: string; unit_price: number; quantity: number }[]>`
+  const items = await sql<{ id: number; product_id: number | null; name: string; unit_price: number; unit_price_cad: number | null; quantity: number }[]>`
     select * from order_items where order_id = ${id} order by id`;
 
+  const cad = o.currency === "CAD";
   const waPhone = o.phone.replace(/^0/, "213");
 
   return (
@@ -111,15 +116,15 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     )}
                   </td>
                   <td className="py-2 text-center">× {i.quantity}</td>
-                  <td className="py-2 text-end">{formatDA(i.unit_price * i.quantity, "fr")}</td>
+                  <td className="py-2 text-end">{cad ? formatMoney((i.unit_price_cad ?? 0) * i.quantity, "CAD", "fr") : formatDA(i.unit_price * i.quantity, "fr")}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <dl className="mt-3 space-y-1 border-t border-gray-200 pt-3 text-sm">
-            <div className="flex justify-between"><dt>Sous-total</dt><dd>{formatDA(o.subtotal, "fr")}</dd></div>
-            <div className="flex justify-between"><dt>Livraison</dt><dd>{formatDA(o.shipping_price, "fr")}</dd></div>
-            <div className="flex justify-between text-base font-bold"><dt>{o.payment_status === "paid" ? "Total (déjà payé)" : "Total à encaisser"}</dt><dd>{formatDA(o.total, "fr")}</dd></div>
+            <div className="flex justify-between"><dt>Sous-total</dt><dd>{cad ? formatMoney(o.subtotal_cad ?? 0, "CAD", "fr") : formatDA(o.subtotal, "fr")}</dd></div>
+            <div className="flex justify-between"><dt>Livraison</dt><dd>{cad ? `${formatMoney(o.shipping_cad ?? 0, "CAD", "fr")} (coût transporteur : ${formatDA(o.shipping_price, "fr")})` : formatDA(o.shipping_price, "fr")}</dd></div>
+            <div className="flex justify-between text-base font-bold"><dt>{o.payment_status === "paid" ? "Total (déjà payé)" : "Total à encaisser"}</dt><dd>{cad ? formatMoney(o.total_cad ?? 0, "CAD", "fr") : formatDA(o.total, "fr")}</dd></div>
             <div className="flex justify-between text-gray-600">
               <dt>Paiement</dt>
               <dd>

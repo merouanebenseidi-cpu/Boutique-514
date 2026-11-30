@@ -7,8 +7,10 @@ import { Countdown } from "@/components/Countdown";
 import { ProductGallery } from "@/components/ProductGallery";
 import { ProductImage, productName } from "@/components/ProductCard";
 import { productImages } from "@/lib/productImages";
-import { discountPercent, getProduct } from "@/lib/catalog";
-import { categoryName, DICTS, formatDA, isLang } from "@/lib/i18n";
+import { getProduct } from "@/lib/catalog";
+import { categoryName, DICTS, formatMoney, isLang } from "@/lib/i18n";
+import { displayPrice } from "@/lib/pricing";
+import { currentVitrine } from "@/lib/vitrine";
 
 type Props = { params: Promise<{ lang: string; id: string }> };
 
@@ -24,8 +26,11 @@ export default async function ProductPage({ params }: Props) {
   const p = await getProduct(Number(id));
   if (!p) notFound();
   const t = DICTS[lang];
-  const off = discountPercent(p);
-  const out = p.stock <= 0;
+  const vitrine = await currentVitrine();
+  const { amount, compare, off, currency } = displayPrice(p, vitrine);
+  // Produit sans prix en dollars : pas vendu dans la vitrine diaspora.
+  const unavailable = vitrine === "diaspora" && !(p.price_cad && p.price_cad > 0);
+  const out = p.stock <= 0 || unavailable;
   const description = lang === "ar" && p.description_ar ? p.description_ar : p.description_fr;
   const endsAt = off > 0 && p.promo_ends_at ? new Date(p.promo_ends_at).toISOString() : null;
 
@@ -53,12 +58,12 @@ export default async function ProductPage({ params }: Props) {
         <h1 className="font-display text-3xl leading-tight font-bold text-brand-950 sm:text-4xl">{productName(p, lang)}</h1>
 
         <div className="flex flex-wrap items-baseline gap-3">
-          <span className="text-4xl font-extrabold text-brand-700">{formatDA(p.price, lang)}</span>
+          <span className="text-4xl font-extrabold text-brand-700">{unavailable ? "—" : formatMoney(amount, currency, lang)}</span>
           {off > 0 && (
             <>
-              <span className="text-xl text-gray-400 line-through">{formatDA(p.compare_at_price!, lang)}</span>
+              <span className="text-xl text-gray-400 line-through">{formatMoney(compare!, currency, lang)}</span>
               <span className="rounded-full bg-promo/10 px-2.5 py-0.5 text-sm font-bold text-promo">
-                {t.save} {formatDA(p.compare_at_price! - p.price, lang)}
+                {t.save} {formatMoney(compare! - amount, currency, lang)}
               </span>
             </>
           )}
@@ -68,7 +73,7 @@ export default async function ProductPage({ params }: Props) {
 
         <p className={`flex items-center gap-2 font-semibold ${out ? "text-promo" : "text-brand-600"}`}>
           <span className={`size-2.5 rounded-full ${out ? "bg-promo" : "animate-pulse bg-brand-500"}`} />
-          {out ? t.outOfStock : t.inStock}
+          {unavailable ? t.notInVitrine : out ? t.outOfStock : t.inStock}
         </p>
 
         <AddToCartButton
@@ -76,7 +81,7 @@ export default async function ProductPage({ params }: Props) {
           disabled={out}
           label={t.addToCart}
           addedLabel={t.added}
-          outLabel={t.outOfStock}
+          outLabel={unavailable ? t.notInVitrine : t.outOfStock}
           className="btn-primary w-full py-3.5 text-lg sm:w-auto sm:px-12"
         />
         {!out && (

@@ -102,10 +102,22 @@ Chargily. Chargily prévient le site (`/api/chargily/webhook`, signature vérifi
 est marquée « payé en ligne » ; échoué ou annulé → la commande est annulée et le stock remis.
 Une commande jamais payée est annulée automatiquement après 24 h (tâche quotidienne `/api/keepalive`).
 
-## « Offrir depuis l'étranger » (plus tard)
-Champs cadeau (acheteur à l'étranger, destinataire en Algérie) déjà prévus dans les commandes.
-Reste à brancher Stripe (`card_intl` dans `lib/payments.ts`). Avant d'activer cette option,
-vois avec un comptable comment rapatrier l'argent et déclarer ces ventes.
+## Vitrine « depuis l'étranger » (Stripe, dollars canadiens)
+Deux vitrines dans la même boutique : à la première visite, le client choisit « Je vis en Algérie »
+(prix en DA, paiement à la livraison ou CIB/Edahabia) ou « Je vis à l'étranger » (cadeau pour la famille
+en Algérie, prix en $ CA, paiement par carte via Stripe). Le choix est mémorisé et modifiable en haut du site.
+
+- **Activer** : ajouter `STRIPE_SECRET_KEY` (`sk_test_…` pour tester, `sk_live_…` pour de vrais paiements).
+  Sans cette clé, le site reste en vitrine Algérie uniquement.
+- **Prix** : dans chaque produit, « Prix ($ CA) » et « Prix barré ($ CA) ». Un produit sans prix en $
+  n'apparaît pas dans la vitrine diaspora.
+- **Livraison** : tarif de la wilaya converti avec le taux réglé dans Admin → Livraison
+  (« 1 $ CA = … DA »), arrondi au 0,50 $ supérieur.
+- **Confirmation du paiement** : vérifiée auprès de Stripe au retour du client, et chaque jour par
+  `/api/keepalive`. Facultatif : notifications Stripe sur `/api/stripe/webhook`
+  (événements `checkout.session.completed` et `checkout.session.expired`) avec `STRIPE_WEBHOOK_SECRET`.
+- **Reçu par e-mail** : à activer dans Stripe (Paramètres → E-mails clients → Paiements réussis).
+- Avant les vrais paiements : voir avec un comptable la déclaration des ventes et le transfert vers l'Algérie.
 
 ## Développement
 ```bash

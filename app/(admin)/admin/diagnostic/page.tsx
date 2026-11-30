@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "@/lib/auth";
 import { ensureBucket } from "@/lib/storage";
 import { chargilyEnabled, chargilyKey, chargilyTestMode, getBalance } from "@/lib/chargily";
+import { getBalance as stripeBalance, stripeEnabled, stripeKey, stripeTestMode } from "@/lib/stripe";
+import { cleanEnv as clean } from "@/lib/env";
 import { cleanEnv, supabaseUrlInfo } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -151,6 +153,23 @@ async function testChargily(): Promise<Check[]> {
   }
 }
 
+async function testStripe(): Promise<Check[]> {
+  if (!stripeKey()) {
+    return [{ label: "Vitrine « depuis l'étranger »", ok: null, detail: "Non configurée (ajoute STRIPE_SECRET_KEY pour l'activer)." }];
+  }
+  const mode: Check = { label: "Mode", ok: true, detail: stripeTestMode() ? "TEST (aucun argent réel)" : "RÉEL (vrais paiements)" };
+  if (!stripeEnabled()) return [mode, { label: "Vitrine « depuis l'étranger »", ok: null, detail: "Désactivée (ENABLE_STRIPE_GIFT=false)." }];
+  const hook: Check = clean(process.env.STRIPE_WEBHOOK_SECRET)
+    ? { label: "Notifications (webhook)", ok: true, detail: "STRIPE_WEBHOOK_SECRET défini" }
+    : { label: "Notifications (webhook)", ok: null, detail: "Facultatif : les paiements sont aussi vérifiés au retour du client et chaque jour." };
+  try {
+    await stripeBalance();
+    return [mode, { label: "Clé Stripe", ok: true, detail: "Acceptée : la vitrine « depuis l'étranger » est active." }, hook];
+  } catch (e) {
+    return [mode, { label: "Clé Stripe", ok: false, detail: `${(e as Error).message} → vérifie STRIPE_SECRET_KEY (sk_test_… ou sk_live_…).` }, hook];
+  }
+}
+
 export default async function Diagnostic() {
   await requireAdmin();
   const env: Check[] = [
@@ -177,6 +196,7 @@ export default async function Diagnostic() {
     ["Test de la base", await safe("Connexion à la base", testDatabase)],
     ["Photos", await safe("Stockage des photos", testStorage)],
     ["Paiement CIB / Edahabia (Chargily)", await safe("Chargily", testChargily)],
+    ["Vitrine « depuis l'étranger » (Stripe)", await safe("Stripe", testStripe)],
   ];
 
   return (

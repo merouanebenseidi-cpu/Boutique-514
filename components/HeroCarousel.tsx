@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DICTS, formatDA, type Lang } from "@/lib/i18n";
+import { DICTS, formatMoney, type Lang } from "@/lib/i18n";
 import { Biosphere } from "./Biosphere";
 import { Countdown } from "./Countdown";
 
@@ -13,6 +13,7 @@ export type HeroSlide = {
   price: number;
   compare: number | null;
   off: number;
+  currency: "DZD" | "CAD";
   image: string;
   endsAt: string | null;
 };
@@ -91,12 +92,12 @@ export function HeroCarousel({ slides, lang }: { slides: HeroSlide[]; lang: Lang
           <Slide key={s.id} active={index === i + 1}>
             <div className="space-y-4">
               <span className="gold-shine inline-flex items-center gap-2 rounded-full bg-promo px-3 py-1 text-sm font-bold">
-                <span dir="ltr">-{s.off}%</span> · {t.save} {formatDA((s.compare ?? s.price) - s.price, lang)}
+                <span dir="ltr">-{s.off}%</span> · {t.save} {formatMoney((s.compare ?? s.price) - s.price, s.currency, lang)}
               </span>
               <h2 className="font-display text-3xl leading-tight font-bold sm:text-4xl lg:text-5xl">{s.name}</h2>
               <div className="flex flex-wrap items-baseline gap-3">
-                <span className="text-3xl font-extrabold text-gold-300">{formatDA(s.price, lang)}</span>
-                {s.compare && <span className="text-lg text-brand-200 line-through">{formatDA(s.compare, lang)}</span>}
+                <span className="text-3xl font-extrabold text-gold-300">{formatMoney(s.price, s.currency, lang)}</span>
+                {s.compare && <span className="text-lg text-brand-200 line-through">{formatMoney(s.compare, s.currency, lang)}</span>}
               </div>
               {s.endsAt && <Countdown endsAt={s.endsAt} lang={lang} tone="dark" />}
               <Link href={`/${lang}/produit/${s.id}`} className="btn-gold px-6 py-3 text-base">

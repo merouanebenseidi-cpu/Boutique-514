@@ -6,6 +6,7 @@ import { z } from "zod";
 import { adminPasswordConfigured, checkPassword, sessionSecretConfigured, createSession, destroySession, requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ensureSchema } from "@/lib/migrate";
+import { setSetting } from "@/lib/settings";
 import { CATEGORIES } from "@/lib/i18n";
 import { setOrderStatus } from "@/lib/orders";
 import { storageEnabled, uploadProductImage } from "@/lib/storage";
@@ -39,6 +40,13 @@ const intOrNull = z.preprocess(
   z.number().int().min(0).nullable(),
 );
 
+const centsOrNull = z.preprocess((v) => {
+  const s = String(v ?? "").replace(/\s|\$/g, "").replace(",", ".");
+  if (s === "") return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.round(n * 100) : NaN;
+}, z.number("Prix en dollars invalide.").int().min(0, "Prix en dollars invalide.").nullable());
+
 const ProductSchema = z.object({
   name_fr: z.string().trim().min(1, "Le nom en français est obligatoire.").max(200),
   name_ar: z.string().trim().max(200),
@@ -47,6 +55,9 @@ const ProductSchema = z.object({
   category: z.enum(CATEGORIES.map((c) => c.slug) as [string, ...string[]], "Catégorie invalide."),
   price: z.preprocess((v) => Number(String(v).replace(/\s/g, "")), z.number("Prix invalide.").int("Prix invalide.").min(0)),
   compare_at_price: intOrNull,
+  // Vitrine diaspora : saisis en dollars (ex. 39,99), enregistrés en cents.
+  price_cad: centsOrNull,
+  compare_at_cad: centsOrNull,
   stock: z.preprocess((v) => Number(String(v || 0).replace(/\s/g, "")), z.number().int().min(0, "Stock invalide.")),
   images: z.array(z.string().trim().regex(/^https:\/\//, "Chaque lien d'image doit commencer par https://").max(1000)).max(10, "10 photos maximum."),
   active: z.boolean(),
@@ -69,6 +80,8 @@ export async function saveProduct(_: string | null, form: FormData): Promise<str
     category: form.get("category"),
     price: form.get("price"),
     compare_at_price: form.get("compare_at_price"),
+    price_cad: form.get("price_cad"),
+    compare_at_cad: form.get("compare_at_cad"),
     stock: form.get("stock"),
     images: (() => {
       try {
@@ -86,6 +99,12 @@ export async function saveProduct(_: string | null, form: FormData): Promise<str
 
   if (data.compare_at_price !== null && data.compare_at_price <= data.price) {
     return "Le prix barré doit être supérieur au prix de vente (ou laissé vide).";
+  }
+  if (data.compare_at_cad !== null && data.price_cad === null) {
+    return "Indique le prix en dollars avant le prix barré en dollars.";
+  }
+  if (data.compare_at_cad !== null && data.price_cad !== null && data.compare_at_cad <= data.price_cad) {
+    return "Le prix barré en dollars doit être supérieur au prix en dollars (ou laissé vide).";
   }
   if (data.promo_ends_at && data.compare_at_price === null) {
     return "Une date de fin de promo nécessite un prix barré (le prix normal, appliqué après la promo).";
@@ -187,4 +206,15 @@ export async function addWilaya(_: string | null, form: FormData): Promise<strin
   if (res.count === 0) return `La wilaya ${code} existe déjà.`;
   revalidatePath("/", "layout");
   return null;
+}
+
+// ---------- Vitrine diaspora : taux de change pour la livraison ----------
+
+export async function saveDaPerCad(_: string | null, form: FormData): Promise<string | null> {
+  await requireAdmin();
+  const v = Number(String(form.get("da_per_cad") ?? "").replace(",", ".").replace(/\s/g, ""));
+  if (!Number.isFinite(v) || v <= 0 || v > 10000) return "Taux invalide (ex. 98 pour 1 $ CA = 98 DA).";
+  await setSetting("da_per_cad", String(v));
+  revalidatePath("/", "layout");
+  return "ok";
 }

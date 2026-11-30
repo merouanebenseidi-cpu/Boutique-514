@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useCart } from "@/components/CartProvider";
-import { DICTS, formatDA, type Lang } from "@/lib/i18n";
+import { DICTS, formatMoney, type Lang } from "@/lib/i18n";
 import type { CartProduct } from "@/lib/types";
 import { getCartProducts, placeOrder } from "./actions";
 
@@ -15,12 +15,13 @@ export function CheckoutClient({
   lang,
   rates,
   payments,
-  gift,
+  diaspora,
 }: {
   lang: Lang;
   rates: Rate[];
   payments: Payment[];
-  gift: boolean;
+  /** Vitrine diaspora : cadeau payé par carte en $ CA (montants en cents). */
+  diaspora: boolean;
 }) {
   const t = DICTS[lang];
   const router = useRouter();
@@ -36,12 +37,12 @@ export function CheckoutClient({
     commune: "",
     address: "",
     delivery_type: "home" as "home" | "desk",
-    payment_method: "cod" as Payment,
+    payment_method: (diaspora ? "card_intl" : "cod") as Payment,
     note: "",
-    is_gift: false,
+    is_gift: diaspora,
     sender_name: "",
     sender_email: "",
-    sender_country: "",
+    sender_country: diaspora ? (lang === "ar" ? "كندا" : "Canada") : "",
     gift_message: "",
   });
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -121,38 +122,27 @@ export function CheckoutClient({
     );
   }
 
-  const paymentLabel: Record<Payment, string> = { cod: t.cod, cib_edahabia: t.cibEdahabia, card_intl: t.cardIntl };
+  const paymentLabel: Record<Payment, string> = { cod: t.cod, cib_edahabia: t.cibEdahabia, card_intl: t.payCard };
+  const currency = diaspora ? "CAD" : "DZD";
+  const money = (n: number) => formatMoney(n, currency, lang);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       <form onSubmit={submit} className="order-2 space-y-5 lg:order-1">
-        {gift && (
-          <label className="card flex cursor-pointer items-start gap-3 p-4">
-            <input
-              type="checkbox"
-              className="mt-1 size-4 accent-brand-600"
-              checked={form.is_gift}
-              onChange={(e) => {
-                set("is_gift", e.target.checked);
-                set("payment_method", e.target.checked ? "card_intl" : "cod");
-              }}
-            />
-            <span>
-              <span className="font-semibold">🎁 {t.gift}</span>
-              <span className="block text-sm text-gray-600">{t.giftHint}</span>
-            </span>
-          </label>
+        {diaspora && (
+          <p className="rounded-2xl border border-gold-300 bg-gold-100/60 px-4 py-3 text-sm font-semibold text-brand-900">🎁 {t.diasporaBanner}</p>
         )}
 
         {form.is_gift && (
           <fieldset className="card space-y-4 p-4">
-            <legend className="px-1 font-semibold">{t.senderName}</legend>
+            <legend className="px-1 font-semibold">{t.buyer}</legend>
+            <p className="text-sm text-gray-500">{t.buyerHint}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t.senderName}>
                 <input className="input" required value={form.sender_name} onChange={(e) => set("sender_name", e.target.value)} />
               </Field>
               <Field label={t.senderEmail}>
-                <input className="input" type="email" required value={form.sender_email} onChange={(e) => set("sender_email", e.target.value)} />
+                <input className="input" type="email" required autoComplete="email" dir="ltr" value={form.sender_email} onChange={(e) => set("sender_email", e.target.value)} />
               </Field>
               <Field label={t.senderCountry}>
                 <input className="input" value={form.sender_country} onChange={(e) => set("sender_country", e.target.value)} />
@@ -178,7 +168,7 @@ export function CheckoutClient({
                 inputMode="tel"
                 autoComplete="tel"
                 dir="ltr"
-                placeholder={t.phoneHint}
+                placeholder={form.is_gift ? t.recipientPhoneHint : t.phoneHint}
                 value={form.phone}
                 onChange={(e) => set("phone", e.target.value)}
               />
@@ -212,7 +202,7 @@ export function CheckoutClient({
                     <input type="radio" name="delivery" className="accent-brand-600" checked={form.delivery_type === d} onChange={() => set("delivery_type", d)} />
                     {d === "home" ? t.home : t.desk}
                   </span>
-                  {rate && <span className="text-sm font-semibold">{formatDA(d === "home" ? rate.home : rate.desk, lang)}</span>}
+                  {rate && <span className="text-sm font-semibold">{money(d === "home" ? rate.home : rate.desk)}</span>}
                 </label>
               ))}
             </div>
@@ -231,7 +221,7 @@ export function CheckoutClient({
         <fieldset className="card space-y-2 p-4">
           <legend className="px-1 font-semibold">{t.payment}</legend>
           {payments
-            .filter((m) => (form.is_gift ? m === "card_intl" : m !== "card_intl"))
+            .filter((m) => (diaspora ? m === "card_intl" : m !== "card_intl"))
             .map((m) => (
               <label key={m} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${form.payment_method === m ? "border-brand-500 bg-brand-50" : "border-gray-300"}`}>
                 <input type="radio" name="payment" className="mt-1 accent-brand-600" checked={form.payment_method === m} onChange={() => set("payment_method", m)} />
@@ -239,6 +229,7 @@ export function CheckoutClient({
                   <span className="font-medium">{paymentLabel[m]}</span>
                   {m === "cod" && <span className="block text-sm text-gray-600">{t.codHint}</span>}
                   {m === "cib_edahabia" && <span className="block text-sm text-gray-600">{t.cibHint}</span>}
+                  {m === "card_intl" && <span className="block text-sm text-gray-600">{t.cardHint}</span>}
                 </span>
               </label>
             ))}
@@ -251,7 +242,7 @@ export function CheckoutClient({
         )}
 
         <button type="submit" className="btn-primary w-full py-3.5 text-lg" disabled={pending}>
-          {pending ? t.sending : `${form.payment_method === "cib_edahabia" ? t.payNow : t.confirmOrder} · ${formatDA(total, lang)}`}
+          {pending ? t.sending : `${form.payment_method === "cod" ? t.confirmOrder : t.payNow} · ${money(total)}`}
         </button>
       </form>
 
@@ -283,7 +274,7 @@ export function CheckoutClient({
                         +
                       </button>
                     </div>
-                    <span className="text-sm font-semibold">{formatDA(r.price * r.qty, lang)}</span>
+                    <span className="text-sm font-semibold">{money(r.price * r.qty)}</span>
                   </div>
                   {r.qty > r.stock && <span className="text-xs text-promo">{t.errors.stock}{r.stock}</span>}
                   <button type="button" className="self-start text-xs text-gray-500 underline" onClick={() => remove(r.id)}>
@@ -296,15 +287,15 @@ export function CheckoutClient({
           <dl className="space-y-1.5 border-t border-gray-200 pt-3 text-sm">
             <div className="flex justify-between">
               <dt>{t.subtotal}</dt>
-              <dd>{formatDA(subtotal, lang)}</dd>
+              <dd>{money(subtotal)}</dd>
             </div>
             <div className="flex justify-between">
               <dt>{t.shipping}</dt>
-              <dd>{shipping === null ? <span className="text-gray-500">{t.chooseWilayaFirst}</span> : shipping === 0 ? t.free : formatDA(shipping, lang)}</dd>
+              <dd>{shipping === null ? <span className="text-gray-500">{t.chooseWilayaFirst}</span> : shipping === 0 ? t.free : money(shipping)}</dd>
             </div>
             <div className="flex justify-between text-base font-bold">
               <dt>{t.total}</dt>
-              <dd className="text-brand-700">{formatDA(total, lang)}</dd>
+              <dd className="text-brand-700">{money(total)}</dd>
             </div>
           </dl>
         </div>

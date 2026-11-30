@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { formatDA } from "@/lib/i18n";
+import { formatMoney } from "@/lib/i18n";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ORDER_STATUSES, PAYMENT_LABELS, STATUS_LABELS, type OrderStatus } from "@/lib/types";
 
@@ -13,6 +13,8 @@ type Row = {
   phone: string;
   wilaya: string;
   total: number;
+  total_cad: number | null;
+  currency: "DZD" | "CAD";
   payment_method: string;
   payment_status: string;
   is_gift: boolean;
@@ -28,7 +30,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const counts = await sql<{ status: OrderStatus; n: number }[]>`select status, count(*)::int as n from orders group by status`;
   const countOf = (s: string) => counts.find((c) => c.status === s)?.n ?? 0;
   const orders = await sql<Row[]>`
-    select o.id, o.number, o.status, o.customer_name, o.phone, w.name_fr as wilaya, o.total,
+    select o.id, o.number, o.status, o.customer_name, o.phone, w.name_fr as wilaya, o.total, o.total_cad, o.currency,
            o.payment_method, o.payment_status, o.is_gift, o.created_at
     from orders o join shipping_rates w on w.code = o.wilaya_code
     ${filter ? sql`where o.status = ${filter}` : sql``}
@@ -85,7 +87,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <a href={`tel:${o.phone}`} className="block text-gray-500">{o.phone}</a>
                   </td>
                   <td className="p-3">{o.wilaya}</td>
-                  <td className="whitespace-nowrap p-3 font-semibold">{formatDA(o.total, "fr")}</td>
+                  <td className="whitespace-nowrap p-3 font-semibold">{o.currency === "CAD" ? formatMoney(o.total_cad ?? 0, "CAD", "fr") : formatMoney(o.total, "DZD", "fr")}</td>
                   <td className="p-3">
                     {PAYMENT_LABELS[o.payment_method]}
                     {o.payment_method !== "cod" && (

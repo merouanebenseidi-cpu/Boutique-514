@@ -21,6 +21,33 @@ export function categoryName(slug: string, lang: Lang) {
 }
 
 const fr = {
+  notInVitrine: "Non disponible depuis l'étranger",
+  howToOrderDiaspora: "Choisissez vos cadeaux, payez par carte en dollars canadiens, nous appelons vos proches et livrons chez eux.",
+  footerDiaspora: "Livraison dans toute l'Algérie · Paiement par carte en $ CA",
+  vitrineTitle: "Bienvenue chez Boutique 514",
+  vitrineSubtitle: "Où vivez-vous ?",
+  vitrineDzTitle: "Je vis en Algérie",
+  vitrineDzText: "J'achète pour moi. Prix en dinars, paiement à la livraison ou par carte CIB / Edahabia.",
+  vitrineDiasporaTitle: "Je vis à l'étranger",
+  vitrineDiasporaText: "J'offre à ma famille en Algérie. Prix en dollars canadiens, paiement par carte, livraison chez mes proches.",
+  vitrineDz: "Algérie · DA",
+  vitrineDiaspora: "Depuis l'étranger · $ CA",
+  vitrineChange: "Changer de vitrine",
+  vitrineChoose: "Choisir",
+  diasporaBanner: "Vous offrez à vos proches en Algérie : vous payez par carte en dollars canadiens, nous livrons chez eux.",
+  buyer: "Vous (acheteur)",
+  buyerHint: "La confirmation vous est envoyée par e-mail.",
+  recipientPhoneHint: "Numéro algérien du destinataire (ex. 0555 12 34 56)",
+  payCard: "Payer par carte",
+  cardHint: "Paiement sécurisé par Stripe : Visa, Mastercard, Apple Pay, Google Pay.",
+  recipientCall: "Nous appelons le destinataire pour organiser la livraison.",
+  trustDiaspora: [
+    ["Livraison chez vos proches", "Dans les 69 wilayas"],
+    ["Paiement sécurisé", "Carte, Apple Pay, Google Pay"],
+    ["Produits vérifiés", "Sélectionnés avec soin"],
+    ["Service client", "Réponse rapide sur WhatsApp"],
+  ],
+  announceDiaspora: ["Offrez à votre famille en Algérie", "Paiement par carte en $ CA", "Livraison dans les 69 wilayas"],
   cibHint: "Paiement sécurisé par Chargily. Vous serez redirigé vers la page de paiement.",
   payNow: "Payer",
   paymentConfirmed: "Paiement reçu ✓",
@@ -123,6 +150,33 @@ const fr = {
 };
 
 const ar: typeof fr = {
+  notInVitrine: "غير متوفر للشراء من الخارج",
+  howToOrderDiaspora: "اختر هداياك، ادفع بالبطاقة بالدولار الكندي، ونتصل بأحبائك ونوصل إليهم.",
+  footerDiaspora: "التوصيل لكل أنحاء الجزائر · الدفع بالبطاقة بالدولار الكندي",
+  vitrineTitle: "مرحبًا بكم في Boutique 514",
+  vitrineSubtitle: "أين تقيم؟",
+  vitrineDzTitle: "أقيم في الجزائر",
+  vitrineDzText: "أشتري لنفسي. الأسعار بالدينار، الدفع عند الاستلام أو ببطاقة CIB / الذهبية.",
+  vitrineDiasporaTitle: "أقيم في الخارج",
+  vitrineDiasporaText: "أهدي عائلتي في الجزائر. الأسعار بالدولار الكندي، الدفع بالبطاقة، والتوصيل إلى أحبائي.",
+  vitrineDz: "الجزائر · دج",
+  vitrineDiaspora: "من الخارج · دولار كندي",
+  vitrineChange: "تغيير المتجر",
+  vitrineChoose: "اختيار",
+  diasporaBanner: "تهدي أحباءك في الجزائر: تدفع بالبطاقة بالدولار الكندي ونحن نوصل إليهم.",
+  buyer: "أنت (المشتري)",
+  buyerHint: "يصلك التأكيد عبر البريد الإلكتروني.",
+  recipientPhoneHint: "رقم هاتف المستلم في الجزائر (مثال: 0555123456)",
+  payCard: "الدفع بالبطاقة",
+  cardHint: "دفع آمن عبر Stripe: فيزا، ماستركارد، Apple Pay، Google Pay.",
+  recipientCall: "سنتصل بالمستلم لترتيب التوصيل.",
+  trustDiaspora: [
+    ["التوصيل إلى أحبائك", "في 69 ولاية"],
+    ["دفع آمن", "بطاقة، Apple Pay، Google Pay"],
+    ["منتجات موثوقة", "مختارة بعناية"],
+    ["خدمة العملاء", "رد سريع عبر واتساب"],
+  ],
+  announceDiaspora: ["أهدِ عائلتك في الجزائر", "الدفع بالبطاقة بالدولار الكندي", "التوصيل إلى 69 ولاية"],
   cibHint: "دفع آمن عبر Chargily. سيتم تحويلك إلى صفحة الدفع.",
   payNow: "ادفع",
   paymentConfirmed: "تم استلام الدفع ✓",
@@ -230,4 +284,11 @@ export const DICTS: Record<Lang, Dict> = { fr, ar };
 export function formatDA(amount: number, lang: Lang) {
   const n = new Intl.NumberFormat("fr-DZ").format(amount);
   return lang === "ar" ? `${n} دج` : `${n} DA`;
+}
+
+/** Montant affiché : DA (entier) ou dollars canadiens (amount en cents). */
+export function formatMoney(amount: number, currency: "DZD" | "CAD", lang: Lang) {
+  if (currency === "DZD") return formatDA(amount, lang);
+  const n = new Intl.NumberFormat("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount / 100);
+  return lang === "ar" ? `${n} دولار كندي` : `${n} $ CA`;
 }

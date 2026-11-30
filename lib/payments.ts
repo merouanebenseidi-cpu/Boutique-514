@@ -1,5 +1,6 @@
 import "server-only";
 import { chargilyEnabled } from "./chargily";
+import { stripeEnabled } from "./stripe";
 
 /**
  * Modes de paiement. Seul le paiement à la livraison est actif pour l'instant.
@@ -17,13 +18,13 @@ export type PaymentMethod = "cod" | "cib_edahabia" | "card_intl";
 const INTEGRATED: Record<PaymentMethod, boolean> = {
   cod: true,
   cib_edahabia: true, // Chargily Pay (lib/chargily.ts)
-  card_intl: false, // TODO : intégration Stripe Checkout
+  card_intl: true, // Stripe Checkout (lib/stripe.ts), vitrine diaspora
 };
 
 export function enabledPaymentMethods(): PaymentMethod[] {
   const methods: PaymentMethod[] = ["cod"];
   if (chargilyEnabled() && INTEGRATED.cib_edahabia) methods.push("cib_edahabia");
-  if (process.env.ENABLE_STRIPE_GIFT === "true" && INTEGRATED.card_intl) methods.push("card_intl");
+  if (stripeEnabled() && INTEGRATED.card_intl) methods.push("card_intl");
   return methods;
 }
 

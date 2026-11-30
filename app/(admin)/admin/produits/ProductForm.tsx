@@ -81,6 +81,19 @@ export function ProductForm({ product, uploads }: { product?: Product; uploads: 
           <span className="label">Stock *</span>
           <input name="stock" required inputMode="numeric" defaultValue={product?.stock ?? 1} className="input" />
         </label>
+        <div className="grid gap-4 rounded-xl bg-gold-100/50 p-3 sm:col-span-3 sm:grid-cols-3">
+          <p className="text-sm font-semibold text-brand-900 sm:col-span-3">
+            🎁 Vitrine « depuis l'étranger » (dollars canadiens) <span className="font-normal text-gray-600">· vide = produit non proposé dans cette vitrine</span>
+          </p>
+          <label className="block">
+            <span className="label">Prix ($ CA)</span>
+            <input name="price_cad" inputMode="decimal" defaultValue={product?.price_cad != null ? (product.price_cad / 100).toFixed(2) : ""} className="input" placeholder="ex. 39,99" />
+          </label>
+          <label className="block">
+            <span className="label">Prix barré ($ CA)</span>
+            <input name="compare_at_cad" inputMode="decimal" defaultValue={product?.compare_at_cad != null ? (product.compare_at_cad / 100).toFixed(2) : ""} className="input" placeholder="Vide = pas de promo" />
+          </label>
+        </div>
         <div className="sm:col-span-3">
           <label className="block sm:max-w-xs">
             <span className="label">⏱ Fin de la promo (facultatif)</span>

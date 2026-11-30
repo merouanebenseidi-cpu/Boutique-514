@@ -1,10 +1,10 @@
 import "server-only";
 import { db } from "./db";
 import { ensureSchema } from "./migrate";
-import { withEffectivePrice } from "./pricing";
+import { displayPrice, withEffectivePrice, type Vitrine } from "./pricing";
 import type { Product, ShippingRate } from "./types";
 
-export async function listProducts(opts: { category?: string; promoOnly?: boolean } = {}) {
+export async function listProducts(opts: { category?: string; promoOnly?: boolean; vitrine?: Vitrine } = {}) {
   await ensureSchema();
   const sql = db();
   const rows = await sql<Product[]>`
@@ -12,8 +12,12 @@ export async function listProducts(opts: { category?: string; promoOnly?: boolea
     where active
       ${opts.category ? sql`and category = ${opts.category}` : sql``}
     order by featured desc, (stock > 0) desc, created_at desc`;
-  const products = rows.map((p) => withEffectivePrice(p));
-  return opts.promoOnly ? products.filter((p) => discountPercent(p) > 0) : products;
+  const vitrine = opts.vitrine ?? "dz";
+  // Vitrine diaspora : seuls les produits qui ont un prix en dollars sont proposés.
+  const products = rows
+    .map((p) => withEffectivePrice(p))
+    .filter((p) => vitrine === "dz" || (p.price_cad != null && p.price_cad > 0));
+  return opts.promoOnly ? products.filter((p) => displayPrice(p, vitrine).off > 0) : products;
 }
 
 export async function getProduct(id: number) {

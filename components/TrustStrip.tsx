@@ -1,15 +1,18 @@
-import { Banknote, MessageCircle, ShieldCheck, Truck } from "lucide-react";
+import { Banknote, CreditCard, MessageCircle, ShieldCheck, Truck } from "lucide-react";
+import type { Vitrine } from "@/lib/pricing";
 import { DICTS, type Lang } from "@/lib/i18n";
 import { Reveal } from "./Reveal";
 
 const ICONS = [Truck, Banknote, ShieldCheck, MessageCircle];
 
-export function TrustStrip({ lang }: { lang: Lang }) {
+export function TrustStrip({ lang, vitrine = "dz" }: { lang: Lang; vitrine?: Vitrine }) {
   const t = DICTS[lang];
+  const items = vitrine === "diaspora" ? t.trustDiaspora : t.trust;
+  const icons = vitrine === "diaspora" ? [Truck, CreditCard, ShieldCheck, MessageCircle] : ICONS;
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {t.trust.map(([title, text], i) => {
-        const Icon = ICONS[i];
+      {items.map(([title, text], i) => {
+        const Icon = icons[i];
         return (
           <Reveal key={title} delay={i * 90}>
             <div className="card flex h-full items-center gap-3 p-4">

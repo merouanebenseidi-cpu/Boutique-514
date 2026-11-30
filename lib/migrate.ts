@@ -31,6 +31,18 @@ export function ensureSchema() {
           (68, 'Bou Saâda', 'بوسعادة', 800, 500),
           (69, 'El Abiodh Sidi Cheikh', 'الأبيض سيدي الشيخ', 1000, 700)
         on conflict (code) do nothing`);
+      // Vitrine diaspora : prix en dollars canadiens (en cents), saisis produit par produit.
+      await sql`alter table products add column if not exists price_cad integer check (price_cad >= 0)`;
+      await sql`alter table products add column if not exists compare_at_cad integer check (compare_at_cad >= 0)`;
+      // Réglages de la boutique (ex. taux de change pour la livraison diaspora).
+      await sql`create table if not exists settings (key text primary key, value text not null)`;
+      await sql`alter table settings enable row level security`;
+      // Commandes en dollars canadiens (vitrine diaspora) : montants en cents.
+      await sql`alter table orders add column if not exists currency text not null default 'DZD'`;
+      await sql`alter table orders add column if not exists subtotal_cad integer`;
+      await sql`alter table orders add column if not exists shipping_cad integer`;
+      await sql`alter table orders add column if not exists total_cad integer`;
+      await sql`alter table order_items add column if not exists unit_price_cad integer`;
       await sql`update products set images = array[image_url] where image_url <> '' and cardinality(images) = 0`;
     })().catch((e) => {
       done = null; // réessaiera au prochain appel

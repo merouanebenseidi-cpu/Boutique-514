@@ -2,10 +2,14 @@ import { requireAdmin } from "@/lib/auth";
 import { listShippingRates } from "@/lib/catalog";
 import { saveShippingRates } from "../actions";
 import { AddWilayaForm } from "./AddWilayaForm";
+import { RateForm } from "./RateForm";
+import { getDaPerCad } from "@/lib/settings";
+import { diasporaEnabled } from "@/lib/vitrine";
 
 export default async function ShippingAdmin() {
   await requireAdmin();
   const rates = await listShippingRates(true);
+  const daPerCad = await getDaPerCad();
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Tarifs de livraison</h1>
@@ -48,6 +52,8 @@ export default async function ShippingAdmin() {
         </div>
         <button className="btn-primary sticky bottom-4 px-8 shadow-lg">Enregistrer les tarifs</button>
       </form>
+
+      {diasporaEnabled() && <RateForm value={daPerCad} />}
 
       <AddWilayaForm />
     </div>
